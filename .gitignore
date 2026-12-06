@@ -8,6 +8,7 @@ dist/
 build/
 result
 src/ni_wine/data/msi_shim32.dll
+src/ni_wine/data/virtdisk_shim64.dll
 src/ni_wine/data/nimk3.sys
 src/ni_wine/data/nirescan.exe
 src/ni_wine/data/nimidi.exe
@@ -17,6 +18,7 @@ src/ni_wine/data/maschine-mk3.inf
 hardware/*.sys
 hardware/*.exe
 hardware/*.dll
+virtdisk/*.dll
 maschine/ni-maschine
 maschine/test
 result-*

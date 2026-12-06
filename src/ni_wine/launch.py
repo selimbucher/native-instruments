@@ -7,7 +7,7 @@ import socket
 import subprocess
 from pathlib import Path
 
-from . import config, daemon, guitarrig, hardware, kontakt, link, msishim
+from . import config, daemon, guitarrig, hardware, isomount, kontakt, link, msishim
 from .desktop import ensure_url_handler
 from .powershell import install_profile
 from .setup_cmd import run_setup
@@ -178,9 +178,15 @@ def run_launch(prefix: Path, url: str | None = None) -> int:
     # NA needs its daemon running (see daemon.py), otherwise it gets stuck.
     # Right after boot the daemon still builds its product list and NA may
     # briefly show an empty library, Retry works.
+    isomount.clear_leftovers(prefix)
     problem = daemon.ensure(wine, prefix)
     if problem:
         die(problem)
+
+    # lets the daemon install products shipped as .iso images
+    problem = isomount.arm(wine, prefix, may_restart=not native_access_running())
+    if problem:
+        warn(f"ISO products can't be installed: {problem}")
 
     # lets NA install and update Kontakt like any other product
     problem = msishim.ensure(wine, prefix)

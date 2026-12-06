@@ -1,6 +1,6 @@
-"""Build hook: compile the msi shim and the NI controller support into the package (pip/pipx
-installs need 32- and 64-bit mingw compilers). Distribution packages build them themselves, see
-shim/README.md and hardware/README.md."""
+"""Build hook: compile the msi and virtdisk shims and the NI controller support into the package
+(pip/pipx installs need 32- and 64-bit mingw compilers). Distribution packages build them
+themselves, see shim/README.md, virtdisk/README.md and hardware/README.md."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from setuptools.command.build_py import build_py
 
 HERE = Path(__file__).resolve().parent
 SHIM = HERE / "shim"
+VIRTDISK = HERE / "virtdisk"
 HARDWARE = HERE / "hardware"
 DATA = HERE / "src/ni_wine/data"
 
@@ -37,6 +38,16 @@ class build_py_with_binaries(build_py):
                 check=True,
             )
             shutil.copy2(SHIM / "msi_shim32.dll", DATA / "msi_shim32.dll")
+        if not (DATA / "virtdisk_shim64.dll").is_file():
+            compiler = _compiler(
+                "x86_64-w64-mingw32-gcc",
+                "the virtdisk shim that lets Native Access install .iso products, "
+                "see virtdisk/README.md",
+            )
+            subprocess.run(
+                ["make", "-C", str(VIRTDISK), "install", f"CC={compiler}", f"DATADIR={DATA}"],
+                check=True,
+            )
         if not (DATA / "nimk3.sys").is_file():
             compiler = _compiler(
                 "x86_64-w64-mingw32-gcc",

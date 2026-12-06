@@ -42,9 +42,10 @@ install path, and diagnostics for the common failure modes.
 %pyproject_buildrequires
 
 %build
-# the msi shim and the controller support have to be in the package data before the wheel is built
+# the shims and the controller support have to be in the package data before the wheel is built
 make -C shim CC=i686-w64-mingw32-gcc
 cp shim/msi_shim32.dll src/ni_wine/data/msi_shim32.dll
+make -C virtdisk install CC=x86_64-w64-mingw32-gcc
 make -C hardware install CC=x86_64-w64-mingw32-gcc
 %set_build_flags
 %make_build -C maschine

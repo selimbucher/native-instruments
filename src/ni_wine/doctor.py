@@ -13,9 +13,19 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-from . import config, daemon, guitarrig, hardware, kontakt, msishim, powershell, urlscheme
+from . import (
+    config,
+    daemon,
+    guitarrig,
+    hardware,
+    isomount,
+    kontakt,
+    msishim,
+    powershell,
+    urlscheme,
+)
 from .desktop import ensure_url_handler, scheme_handler_owner
-from .launch import clear_updater_residue, ui_scale
+from .launch import clear_updater_residue, native_access_running, ui_scale
 from .util import which_first
 from .wine import (
     _BUILD_MARKER,
@@ -228,7 +238,21 @@ def _daemon_checks(prefix: Path) -> list[Check]:
             "Access hangs on 'grant permission' without it",
             required=False,
         ),
+        _iso_check(prefix),
     ]
+
+
+def _iso_check(prefix: Path) -> Check:
+    armed = isomount.current(prefix) and isomount.loaded_by_daemon(prefix) is not False
+    return Check(
+        "ISO mount shim installed",
+        armed,
+        ""
+        if armed
+        else f"{isomount.describe(prefix)}, products shipped as .iso fail with 'error "
+        "mounting disk' without it, armed by `ni launch` or `ni doctor --fix`",
+        required=False,
+    )
 
 
 def _kontakt_checks(prefix: Path) -> list[Check]:
@@ -550,6 +574,11 @@ def run_doctor(prefix: Path, *, fix: bool = False) -> int:
             problem = msishim.ensure(wine, prefix, quiet=True)
             if problem:
                 fix_notes.append(Check("Kontakt installer hook", False, problem))
+            problem = isomount.arm(
+                wine, prefix, may_restart=not native_access_running(), quiet=True
+            )
+            if problem:
+                fix_notes.append(Check("ISO mount shim", False, problem))
             if kontakt.repair_registry(prefix):
                 fix_notes.append(Check("Kontakt 8 registry values written", True))
             broken = [v for v in guitarrig.VERSIONS if guitarrig.broken_database(prefix, v)]

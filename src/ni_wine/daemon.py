@@ -12,6 +12,7 @@ another prefix would answer with that prefix's login. foreign() catches those.
 
 from __future__ import annotations
 
+import contextlib
 import os
 import subprocess
 import sys
@@ -90,9 +91,36 @@ def _daemons() -> list[tuple[int, str | None]]:
     return found
 
 
+def pids(prefix: Path) -> list[int]:
+    """NTKDaemon.exe processes of this prefix, an unreadable cwd counts as a match."""
+    return [pid for pid, found in _daemons() if found is None or _same_prefix(found, prefix)]
+
+
 def running(prefix: Path) -> bool:
-    """True if an NTKDaemon.exe of this prefix runs, an unreadable cwd counts as a match."""
-    return any(found is None or _same_prefix(found, prefix) for _, found in _daemons())
+    return bool(pids(prefix))
+
+
+# What the daemon starts while it deploys a product: aria2c downloads, msiexec installs. Closing
+# Native Access does not stop a deployment, stopping the daemon aborts it.
+_DEPLOY_HELPERS = ("aria2c.exe", "msiexec.exe")
+
+
+def deploying(prefix: Path) -> bool:
+    """Is a download or installer running in this prefix? An unreadable cwd counts, as in pids()."""
+    pattern = "|".join(name.replace(".", r"\.") for name in _DEPLOY_HELPERS)
+    result = subprocess.run(["pgrep", "-if", pattern], capture_output=True, text=True)
+    for pid in result.stdout.split():
+        try:
+            argv0 = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0", 1)[0]
+        except OSError:
+            continue  # gone already
+        name = argv0.decode(errors="replace").replace("\\", "/").rsplit("/", 1)[-1].lower()
+        if name not in _DEPLOY_HELPERS:
+            continue  # a shell whose command line mentions the name
+        found = _prefix_of(int(pid))
+        if found is None or _same_prefix(found, prefix):
+            return True
+    return False
 
 
 def foreign(prefix: Path) -> list[tuple[int, str]]:
@@ -251,6 +279,29 @@ def start(wine: Wine, prefix: Path, *, timeout: float = 90) -> str | None:
         )
     detail = f": {output[:200]}" if output else ""
     return f"`net start {SERVICE}` {status} and no NTKDaemon.exe process appeared{detail}"
+
+
+def stop(wine: Wine, prefix: Path, *, timeout: float = 60) -> bool:
+    """`net stop` the service and wait for the daemon process to exit."""
+    info("stopping NTK daemon service...")
+    env = wine.env()
+    if "NI_WINE_DEBUG" not in os.environ:
+        env["WINEDEBUG"] = "-all"
+    with contextlib.suppress(subprocess.TimeoutExpired):
+        subprocess.run(
+            [wine.wine, "net", "stop", SERVICE],
+            env=env,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+    deadline = time.monotonic() + 15
+    while time.monotonic() < deadline:
+        if not running(prefix):
+            return True
+        time.sleep(0.5)
+    return False
 
 
 def ensure(wine: Wine, prefix: Path) -> str | None:

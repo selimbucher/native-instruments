@@ -64,6 +64,10 @@ def _build_parser() -> argparse.ArgumentParser:
     # internal, called by the hook script from inside Wine
     apply = commands.add_parser("apply-installer")
     apply.add_argument("package")
+    iso_hook = commands.add_parser("iso-hook")
+    iso_hook.add_argument("verb", choices=("attach", "detach"))
+    iso_hook.add_argument("token")
+    iso_hook.add_argument("arg", nargs="?", default="")
 
     link = commands.add_parser(
         "link",
@@ -111,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
         from .kontakt import apply_installer
 
         return apply_installer(prefix, args.package)
+    if args.command == "iso-hook":
+        from .isomount import iso_hook
+
+        return iso_hook(prefix, args.verb, args.token, args.arg)
     if args.command == "link":
         from .link import run_link
 

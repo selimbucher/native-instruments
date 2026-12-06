@@ -27,6 +27,8 @@ build() {
   # the Kontakt installer msi shim (shim/README.md), built here, no binary shipped
   make -C shim CC=i686-w64-mingw32-gcc
   cp shim/msi_shim32.dll src/ni_wine/data/msi_shim32.dll
+  # ISO mounting for the NTK daemon (virtdisk/README.md)
+  make -C virtdisk install CC=x86_64-w64-mingw32-gcc
   # NI controller support (hardware/README.md)
   make -C hardware install CC=x86_64-w64-mingw32-gcc
   # MK3 MIDI mode without NI's software (maschine/README.md)

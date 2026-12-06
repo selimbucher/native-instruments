@@ -1,0 +1,26 @@
+; Exports of virtdisk.dll (names from Wine's dlls/virtdisk/virtdisk.spec).
+; The NTK daemon uses the four that virtdisk_shim.c implements; every other
+; one returns ERROR_CALL_NOT_IMPLEMENTED.
+LIBRARY virtdisk.dll
+EXPORTS
+    AddVirtualDiskParent = not_implemented
+    AttachVirtualDisk
+    BreakMirrorVirtualDisk = not_implemented
+    CompactVirtualDisk = not_implemented
+    CreateVirtualDisk = not_implemented
+    DeleteVirtualDiskMetadata = not_implemented
+    DetachVirtualDisk
+    EnumerateVirtualDiskMetadata = not_implemented
+    ExpandVirtualDisk = not_implemented
+    GetAllAttachedVirtualDiskPhysicalPaths = not_implemented
+    GetStorageDependencyInformation = not_implemented
+    GetVirtualDiskInformation = not_implemented
+    GetVirtualDiskMetadata = not_implemented
+    GetVirtualDiskOperationProgress = not_implemented
+    GetVirtualDiskPhysicalPath
+    MergeVirtualDisk = not_implemented
+    MirrorVirtualDisk = not_implemented
+    OpenVirtualDisk
+    ResizeVirtualDisk = not_implemented
+    SetVirtualDiskInformation = not_implemented
+    SetVirtualDiskMetadata = not_implemented

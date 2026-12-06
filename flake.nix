@@ -39,6 +39,16 @@
         dontStrip = true;
       };
 
+      # virtdisk.dll for the NTK daemon, products shipped as .iso (virtdisk/README.md)
+      virtdisk-shim = pkgs.pkgsCross.mingwW64.stdenv.mkDerivation {
+        pname = "ni-wine-virtdisk-shim";
+        inherit version;
+        src = ./virtdisk;
+        buildPhase = "make CC=$CC";
+        installPhase = "install -Dm644 virtdisk_shim64.dll $out/virtdisk_shim64.dll";
+        dontStrip = true;
+      };
+
       # NI controller support (hardware/README.md)
       hardware = pkgs.pkgsCross.mingwW64.stdenv.mkDerivation {
         pname = "ni-wine-hardware";
@@ -69,6 +79,7 @@
 
         postPatch = ''
           cp ${msi-shim}/msi_shim32.dll src/ni_wine/data/msi_shim32.dll
+          cp ${virtdisk-shim}/virtdisk_shim64.dll src/ni_wine/data/virtdisk_shim64.dll
           cp ${hardware}/* src/ni_wine/data/
         '';
 
@@ -95,6 +106,7 @@
       packages.${system} = {
         default = ni-wine;
         msi-shim = msi-shim;
+        virtdisk-shim = virtdisk-shim;
         hardware = hardware;
         maschine = maschine;
       };
