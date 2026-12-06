@@ -168,13 +168,15 @@ def _put(src: Path, dst: Path) -> None:
 
 
 def _write_if_changed(path: Path, text: str, *, executable: bool = False) -> bool:
+    """Compares bytes, read_text() would turn the configs' \\r\\n into \\n."""
     path.parent.mkdir(parents=True, exist_ok=True)
+    data = text.encode()
     try:
-        if path.read_text() == text:
+        if path.read_bytes() == data:
             return False
     except OSError:
         pass
-    path.write_text(text)
+    path.write_bytes(data)
     if executable:
         path.chmod(0o755)
     return True
