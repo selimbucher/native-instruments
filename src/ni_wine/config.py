@@ -11,6 +11,12 @@ APP_NAME = "ni-wine"
 # that it really got an exe.
 NA_INSTALLER_URL = "https://assets.native-instruments.com/downloads/Native-Access_2.exe"
 VCREDIST_URL = "https://aka.ms/vs/17/release/vc_redist.x64.exe"
+# VC++ 2013 Update 5 x64, the build winetricks vcrun2013 installs (msvcr120.py)
+VCREDIST2013_URL = (
+    "https://download.microsoft.com/download/0/5/6/"
+    "056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x64.exe"
+)
+VCREDIST2013_SHA256 = "20e2645b7cd5873b1fa3462b99a665ac8d6e14aae83ded9d875fea35ffdd7d7e"
 
 # The URL scheme Native Access registers for its browser-login callback.
 URL_SCHEME = "native-access"

@@ -21,6 +21,7 @@ from . import (
     isomount,
     kontakt,
     msishim,
+    msvcr120,
     powershell,
     urlscheme,
 )
@@ -205,6 +206,18 @@ def _install_checks(prefix: Path) -> list[Check]:
                 "NA's daemon install, run `ni doctor --fix`",
             )
         )
+    runtime = msvcr120.installed(Wine(prefix))
+    checks.append(
+        Check(
+            "VC++ 2013 runtime (msvcr120)",
+            runtime,
+            ""
+            if runtime
+            else "Wine's msvcr120 is in place, Guitar Rig 5 aborts while loading, "
+            "installed by `ni launch` or `ni doctor --fix`",
+            required=False,
+        )
+    )
     return checks
 
 
@@ -579,6 +592,9 @@ def run_doctor(prefix: Path, *, fix: bool = False) -> int:
             )
             if problem:
                 fix_notes.append(Check("ISO mount shim", False, problem))
+            problem = msvcr120.ensure(wine, quiet=True)
+            if problem:
+                fix_notes.append(Check("VC++ 2013 runtime", False, problem))
             if kontakt.repair_registry(prefix):
                 fix_notes.append(Check("Kontakt 8 registry values written", True))
             broken = [v for v in guitarrig.VERSIONS if guitarrig.broken_database(prefix, v)]

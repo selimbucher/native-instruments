@@ -7,7 +7,7 @@ import socket
 import subprocess
 from pathlib import Path
 
-from . import config, daemon, guitarrig, hardware, isomount, kontakt, link, msishim
+from . import config, daemon, guitarrig, hardware, isomount, kontakt, link, msishim, msvcr120
 from .desktop import ensure_url_handler
 from .powershell import install_profile
 from .setup_cmd import run_setup
@@ -174,6 +174,11 @@ def run_launch(prefix: Path, url: str | None = None) -> int:
     # Prefixes set up by older ni-wine still run the wrapper's profile.ps1.
     if install_profile(prefix):
         info("installed ni-wine's PowerShell profile in the prefix")
+
+    # prefixes set up by older ni-wine still have Wine's msvcr120
+    problem = msvcr120.ensure(wine)
+    if problem:
+        warn(f"Guitar Rig 5 and other VC++ 2013 products won't load: {problem}")
 
     # NA needs its daemon running (see daemon.py), otherwise it gets stuck.
     # Right after boot the daemon still builds its product list and NA may

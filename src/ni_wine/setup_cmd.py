@@ -5,7 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import config, daemon, hardware, isomount, msishim
+from . import config, daemon, hardware, isomount, msishim, msvcr120
 from .desktop import ensure_url_handler
 from .msvcp140 import fix_msvcp140
 from .powershell import install_powershell, install_profile
@@ -189,6 +189,9 @@ def run_setup(prefix: Path, *, ui: bool = False) -> None:
 
         progress.step("Fixing msvcp140 DLLs...", 90)
         fix_msvcp140(wine)
+        problem = msvcr120.ensure(wine, quiet=True)
+        if problem:
+            warn(f"Guitar Rig 5 and other VC++ 2013 products won't load: {problem}")
 
         progress.step("Installing the Kontakt installer hook...", 93)
         problem = msishim.ensure(wine, prefix, quiet=True)
