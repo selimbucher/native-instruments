@@ -26,6 +26,7 @@ jobs:
       - run: make -C shim
       - run: test -s shim/msi_shim32.dll
       - run: make -C hardware
+      - run: make -C virtdisk
 
   maschine:
     runs-on: ubuntu-latest
