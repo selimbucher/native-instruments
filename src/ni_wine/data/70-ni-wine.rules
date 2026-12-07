@@ -1,3 +1,7 @@
-# Maschine Mikro MK3: access for the logged-in user, as systemd's
-# 70-av-production.hwdb gives the other NI controllers (70-uaccess.rules)
+# Access for the logged-in user to NI controllers systemd's 70-av-production.hwdb
+# leaves out (70-uaccess.rules).
+# Maschine Mikro MK3
 SUBSYSTEM=="hidraw", KERNELS=="0003:17CC:1700.*", ENV{ID_AV_PRODUCTION_CONTROLLER}="1"
+# Kontrol S49 MK3: the USB device for browsing (hardware/README.md) and HID
+SUBSYSTEM=="usb", ATTR{idVendor}=="17cc", ATTR{idProduct}=="2100", ENV{ID_AV_PRODUCTION_CONTROLLER}="1"
+SUBSYSTEM=="hidraw", KERNELS=="0003:17CC:2100.*", ENV{ID_AV_PRODUCTION_CONTROLLER}="1"

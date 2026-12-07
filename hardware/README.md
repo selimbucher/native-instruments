@@ -45,6 +45,33 @@ driver (firmware updates can't work under Wine).
 Wine binds a device once and keeps the binding. Between equally ranked INFs
 it takes the first in name order, and `maschine-mk3.inf` sorts first.
 
+## niwinusb.sys + winusb.dll + kontrol-s-mk3.inf
+
+Browsing from a Kontrol S49 MK3 goes through NI's Hardware Connection
+Service (`NIHardwareConnectionService.exe`, a program, not a Windows service).
+It finds the keyboard's vendor interface (`USB\VID_17CC&PID_2100&MI_03`) by
+the device interface `{9CB5BE68-52CA-4F04-A394-090391A15E51}` and talks to it
+through `winusb.dll`. Wine has no `winusb.sys`, and its `winusb.dll` is a stub.
+
+- `niwinusb.sys` stands in for `winusb.sys`. `kontrol-s-mk3.inf` binds it and
+  names the device interface in `DeviceInterfaceGUIDs`, as for `winusb.sys`.
+  It does bulk and interrupt transfers on the interface's pipes. When the
+  first handle opens, it clears the halt feature on every pipe, which also
+  resets data toggles a session that ended mid-transfer left behind.
+- `winusb.dll` goes next to the service, which loads it before Wine's. Only
+  the functions the service imports. Pipe timeouts (`PIPE_TRANSFER_TIMEOUT`)
+  apply to calls without an `OVERLAPPED`, the only ones the service gives a
+  timeout.
+
+wineusb can't cancel a single transfer, only all of an interface's. A read
+that times out leaves its transfer running, and its data goes to the next
+read. A write that times out aborts all of the interface's transfers.
+
+Kontakt reaches the service over the `AF_UNIX` socket
+`C:\users\Public\Documents\Native Instruments\com.native-instruments.odr_agent.kks`.
+Only wine-staging has `AF_UNIX` (WineHQ bug 52568), and the socket's Unix path
+must fit in 107 bytes.
+
 ## nimidi.exe
 
 An auto-start service that relays virtual MIDI ports to ni-maschine
@@ -73,15 +100,16 @@ Rebinds devices that NI's INF got before ni-wine's was there:
 
 ## Building
 
-    make            # nimk3.sys nirescan.exe nimidi.exe nidrvinst.exe bmidilib2.dll
-    make install    # copies them and the INF into ../src/ni_wine/data
+    make            # nimk3.sys niwinusb.sys nirescan.exe nimidi.exe nidrvinst.exe
+                    # bmidilib2.dll winusb.dll
+    make install    # copies them and the INFs into ../src/ni_wine/data
 
-Check the imports (the driver must import ntoskrnl.exe and hal.dll only,
-ntdll or kernel32 make Wine load it as a DLL):
+Check the imports (the drivers must import ntoskrnl.exe and hal.dll only,
+ntdll or kernel32 make Wine load them as DLLs):
 
-    x86_64-w64-mingw32-objdump -p nimk3.sys | grep 'DLL Name'
+    x86_64-w64-mingw32-objdump -p nimk3.sys niwinusb.sys | grep 'DLL Name'
 
 ## Debugging
 
-    WINEDEBUG=warn+debugstr    # nimk3.sys (DbgPrint)
-    WINEDEBUG=warn+seh         # nirescan.exe, nimidi.exe (OutputDebugString)
+    WINEDEBUG=warn+debugstr    # nimk3.sys, niwinusb.sys (DbgPrint)
+    WINEDEBUG=warn+seh         # nirescan.exe, nimidi.exe, winusb.dll (OutputDebugString)

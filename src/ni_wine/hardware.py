@@ -1,6 +1,7 @@
-"""NI controller support: nimk3.sys on the MK3 display and audio interfaces, the nirescan and
-nimidi services and the bmidilib2.dll stand-in in the prefix (hardware/README.md), and the
-ni-maschine user service (maschine/README.md)."""
+"""NI controller support: nimk3.sys on the MK3 display and audio interfaces, niwinusb.sys and
+winusb.dll for the Kontrol S MK3's browse interface, the nirescan and nimidi services and the
+bmidilib2.dll stand-in in the prefix (hardware/README.md), and the ni-maschine user service
+(maschine/README.md)."""
 
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ import re
 import shutil
 import subprocess
 from pathlib import Path
+from typing import NamedTuple
 
 from . import config
 from .util import info
@@ -18,17 +20,35 @@ from .wine import Wine, prefix_in_use
 
 INF = "maschine-mk3.inf"
 DRIVER = "nimk3.sys"
+KONTROL_INF = "kontrol-s-mk3.inf"
+WINUSB_DRIVER = "niwinusb.sys"
+# next to NI's Hardware Connection Service, which browses on the Kontrol S MK3 with it
+WINUSB = "winusb.dll"
+CONNECTION_SERVICE = Path(
+    "Program Files/Common Files/Native Instruments/Hardware/Hardware Connection Service"
+)
 SERVICES = ("nirescan", "nimidi")
 # replaces Bome's library: NI's services make their MIDI ports with it (the Mikro MK3's)
 BMIDI = "bmidilib2.dll"
-# the MK3 interfaces nimk3 drives: the displays and the audio interface's Ctrl MIDI port
-INTERFACE_IDS = (r"USB\VID_17CC&PID_1600&MI_05", r"USB\VID_17CC&PID_1600&MI_00")
+
+
+class Binding(NamedTuple):
+    service: str
+    inf: str
+    name: str
+
+
+# the interfaces ni-wine's drivers take
+INTERFACES = {
+    r"USB\VID_17CC&PID_1600&MI_05": Binding("nimk3", INF, "MK3 display"),
+    r"USB\VID_17CC&PID_1600&MI_00": Binding("nimk3", INF, "MK3 audio interface"),
+    r"USB\VID_17CC&PID_2100&MI_03": Binding("niwinusb", KONTROL_INF, "Kontrol S49 MK3 browsing"),
+}
 DAEMON = "ni-maschine"
 # nimidi.exe runs the path in this value to reach ni-maschine
 DAEMON_KEY = r"HKLM\Software\ni-wine"
 UNIT = "ni-maschine.service"
 
-_DRIVER_SERVICE = "nimk3"
 _INSTALLER = "nidrvinst.exe"
 
 
@@ -50,13 +70,21 @@ def _source(name: str) -> Path | None:
 
 
 def _targets(prefix: Path) -> dict[str, Path]:
+    """Where the shipped files go. winusb.dll only once the Hardware Connection Service is
+    installed."""
     windows = config.drive_c(prefix) / "windows"
-    return {
+    targets = {
         INF: windows / "inf" / INF,
+        KONTROL_INF: windows / "inf" / KONTROL_INF,
         DRIVER: windows / "system32/drivers" / DRIVER,
+        WINUSB_DRIVER: windows / "system32/drivers" / WINUSB_DRIVER,
         BMIDI: windows / "system32" / BMIDI,
         **{f"{name}.exe": windows / "system32" / f"{name}.exe" for name in SERVICES},
     }
+    service = config.drive_c(prefix) / CONNECTION_SERVICE
+    if (service / "NIHardwareConnectionService.exe").is_file():
+        targets[WINUSB] = service / WINUSB
+    return targets
 
 
 def _digest(path: Path) -> bytes | None:
@@ -88,17 +116,17 @@ def unregistered_services(prefix: Path) -> list[str]:
 
 
 def misbound_interfaces(prefix: Path) -> dict[str, str]:
-    """MK3 interfaces Wine bound to something other than nimk3, with that service ("" for no
-    driver). An interface Wine never bound gets nimk3 by itself."""
+    """Interfaces Wine bound to something other than ni-wine's driver, with that service ("" for
+    no driver). An interface Wine never bound gets ni-wine's driver by itself."""
     found = {}
     text = _system_reg(prefix)
-    for interface_id in INTERFACE_IDS:
+    for interface_id, binding in INTERFACES.items():
         for body in _enum_keys(interface_id).findall(text):
             if not re.search(r'^"Driver"=', body, re.MULTILINE):
                 continue
             match = re.search(r'^"Service"="([^"]*)"', body, re.MULTILINE)
             service = match.group(1) if match else ""
-            if service.lower() != _DRIVER_SERVICE:
+            if service.lower() != binding.service:
                 found[interface_id] = service
     return found
 
@@ -203,8 +231,7 @@ def describe(prefix: Path) -> str:
     parts = [f"{name} missing or outdated" for name in outdated_files(prefix)]
     parts += [f"{name} service not registered" for name in unregistered_services(prefix)]
     for interface_id, service in misbound_interfaces(prefix).items():
-        what = "MK3 display" if interface_id.endswith("MI_05") else "MK3 audio interface"
-        parts.append(f"{what} bound to {service or 'no driver'}")
+        parts.append(f"{INTERFACES[interface_id].name} bound to {service or 'no driver'}")
     executable = daemon_executable()
     if not executable:
         parts.append(f"{DAEMON} missing")
@@ -228,7 +255,7 @@ def _wine(wine: Wine, args: list[str]) -> int:
 
 
 def ensure(wine: Wine, prefix: Path, *, quiet: bool = False) -> str | None:
-    """Install or refresh the driver, the services, the interface bindings, the ni-maschine path
+    """Install or refresh the drivers, the services, the interface bindings, the ni-maschine path
     and service. Restarts an idle prefix after a change. Returns a problem, or None."""
     sources = {name: _source(name) for name in (*_targets(prefix), _INSTALLER)}
     missing = [name for name, path in sources.items() if path is None]
@@ -260,9 +287,10 @@ def ensure(wine: Wine, prefix: Path, *, quiet: bool = False) -> str | None:
         changed = True
 
     for interface_id in misbound_interfaces(prefix):
-        code = _wine(wine, [str(sources[_INSTALLER]), interface_id, rf"C:\windows\inf\{INF}"])
-        if code:
-            return f"binding nimk3 to {interface_id} failed (exit code {code})"
+        binding = INTERFACES[interface_id]
+        inf = rf"C:\windows\inf\{binding.inf}"
+        if code := _wine(wine, [str(sources[_INSTALLER]), interface_id, inf]):
+            return f"binding {binding.service} to {interface_id} failed (exit code {code})"
         changed = True
 
     # read whenever nimidi connects, no restart needed

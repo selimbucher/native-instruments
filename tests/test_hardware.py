@@ -24,7 +24,8 @@ SYSTEM_REG = (
     '"ni-maschine"="/usr/bin/ni-maschine"\n'
 )
 
-AUDIO, DISPLAY = hardware.INTERFACE_IDS[1], hardware.INTERFACE_IDS[0]
+AUDIO, DISPLAY = r"USB\VID_17CC&PID_1600&MI_00", r"USB\VID_17CC&PID_1600&MI_05"
+BROWSE = r"USB\VID_17CC&PID_2100&MI_03"
 
 
 def write_reg(tmp_path, audio="nimk3", display="nimk3"):
@@ -45,6 +46,15 @@ def test_misbound_interfaces_finds_an_interface_without_driver(tmp_path):
 
 def test_misbound_interfaces_accepts_nimk3(tmp_path):
     write_reg(tmp_path)
+    assert hardware.misbound_interfaces(tmp_path) == {}
+
+
+def test_misbound_interfaces_checks_the_kontrol_browse_interface(tmp_path):
+    key = "[System\\\\ControlSet001\\\\Enum\\\\USB\\\\VID_17CC&PID_2100&MI_03\\\\512&534&9&1] 1\n"
+    driver = '"Driver"="{88BAE032-5A81-49F0-BC3D-A4FF138216D6}\\\\0000"\n'
+    (tmp_path / "system.reg").write_text(key + driver + '"Service"="WinUSB"\n')
+    assert hardware.misbound_interfaces(tmp_path) == {BROWSE: "WinUSB"}
+    (tmp_path / "system.reg").write_text(key + driver + '"Service"="niwinusb"\n')
     assert hardware.misbound_interfaces(tmp_path) == {}
 
 
@@ -94,7 +104,9 @@ def test_outdated_files_compares_with_the_shipped_ones(tmp_path, monkeypatch):
     shipped.mkdir()
     names = (
         hardware.INF,
+        hardware.KONTROL_INF,
         hardware.DRIVER,
+        hardware.WINUSB_DRIVER,
         hardware.BMIDI,
         *(f"{name}.exe" for name in hardware.SERVICES),
     )
@@ -111,6 +123,15 @@ def test_outdated_files_compares_with_the_shipped_ones(tmp_path, monkeypatch):
 
     hardware._targets(prefix)[hardware.DRIVER].write_bytes(b"old")
     assert hardware.outdated_files(prefix) == [hardware.DRIVER]
+
+
+def test_winusb_goes_next_to_the_connection_service(tmp_path):
+    prefix = tmp_path / "prefix"
+    assert hardware.WINUSB not in hardware._targets(prefix)
+    service = prefix / "drive_c" / hardware.CONNECTION_SERVICE
+    service.mkdir(parents=True)
+    (service / "NIHardwareConnectionService.exe").touch()
+    assert hardware._targets(prefix)[hardware.WINUSB] == service / hardware.WINUSB
 
 
 def write_hidraw(root, name, hid_id, hid_name):

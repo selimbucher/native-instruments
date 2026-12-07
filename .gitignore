@@ -15,6 +15,9 @@ src/ni_wine/data/nimidi.exe
 src/ni_wine/data/nidrvinst.exe
 src/ni_wine/data/bmidilib2.dll
 src/ni_wine/data/maschine-mk3.inf
+src/ni_wine/data/niwinusb.sys
+src/ni_wine/data/winusb.dll
+src/ni_wine/data/kontrol-s-mk3.inf
 hardware/*.sys
 hardware/*.exe
 hardware/*.dll
